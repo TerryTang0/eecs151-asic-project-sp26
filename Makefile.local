@@ -14,6 +14,7 @@ ALU_BUILD := build/alu
 ALU_EXE   := $(ALU_BUILD)/V$(ALU_TOP)
 VECTORS   := tests/testvectors.input
 
+# ALU
 ALU_SRC := \
 	src/Opcode_pkg.sv \
 	src/ALUop_pkg.sv \
@@ -21,8 +22,21 @@ ALU_SRC := \
 	src/ALUdec.sv \
 	src/ALUTestVectorTestbench.sv
 
+# Register File
+REGFILE_TOP   := tb_RegFile
+REGFILE_BUILD := build/regfile
+REGFILE_EXE   := $(REGFILE_BUILD)/V$(REGFILE_TOP)
+
+REGFILE_SRC := \
+	src/Opcode_pkg.sv \
+	src/const_pkg.sv \
+	src/RegFile.sv \
+	src/tb_RegFile.sv
+
 .PHONY: help gen-vectors check-vectors build-alu run-alu sim-alu sim-rtl \
         runtest syn sta par sim-gl-syn sim-gl-par clean
+
+.PHONY: build-regfile run-regfile sim-regfile
 
 help:
 	@echo 'Local EECS 151 ASIC flow'
@@ -32,7 +46,11 @@ help:
 	@echo '  run-alu      Build if needed, run ALU tests, save sim.log and alu.vcd'
 	@echo '  sim-rtl      Alias for run-alu (Checkpoint 1)'
 	@echo '  sim-alu      Alias for run-alu'
-	@echo '  clean        Remove only the local ALU build directory'
+	@echo '  build-regfile Compile the register file testbench'
+	@echo '  run-regfile   Build and run register file tests'
+	@echo '  sim-regfile   Alias for run-regfile'
+	@echo '  sim-all       Run ALU and register file tests'
+	@echo '  clean         Remove ALU and register file build directories'
 	@echo '  Future: runtest syn sta par sim-gl-syn sim-gl-par (not configured)'
 
 # Checkpoint 1: ALU verification
@@ -69,24 +87,30 @@ run-alu: check-vectors $(ALU_EXE)
 
 sim-rtl sim-alu: run-alu
 
-# Checkpoints 2-4: reserved interfaces, intentionally fail until configured.
-runtest:
-	@echo 'Not configured: port the CPU harness, RISC-V toolchain and assembly tests (CP2).'; exit 1
+# Register File verification
 
-syn:
-	@echo 'Not configured: add the Yosys/ABC synthesis script and target cell library (CP4).'; exit 1
+$(REGFILE_EXE): $(REGFILE_SRC) Makefile.local
+	mkdir -p "$(REGFILE_BUILD)"
+	$(VERILATOR) $(VFLAGS) \
+		--top-module $(REGFILE_TOP) \
+		--Mdir $(REGFILE_BUILD) \
+		$(REGFILE_SRC)
 
-sta:
-	@echo 'Not configured: add OpenSTA constraints, Liberty and synthesized netlist (CP4).'; exit 1
+build-regfile: $(REGFILE_EXE)
 
-par:
-	@echo 'Not configured: add OpenROAD scripts, LEF/Liberty, SRAM macros and floorplan (CP4).'; exit 1
+run-regfile: $(REGFILE_EXE)
+	@cd "$(REGFILE_BUILD)" && { \
+		./V$(REGFILE_TOP) > sim.log 2>&1; status=$$?; \
+		cat sim.log; \
+		if [ $$status -ne 0 ]; then exit $$status; fi; \
+		if ! grep -Eiq '^All tests PASSED!?$$' sim.log; then \
+			echo 'Register file simulation failed.'; exit 1; \
+		fi; \
+	}
 
-sim-gl-syn:
-	@echo 'Not configured: add synthesized netlist, cell models and compatible testbench (CP4).'; exit 1
+sim-regfile: run-regfile
 
-sim-gl-par:
-	@echo 'Not configured: add routed netlist, cell models and compatible testbench (CP4).'; exit 1
+
 
 clean:
-	rm -rf "$(ALU_BUILD)"
+	rm -rf "$(ALU_BUILD)" "$(REGFILE_BUILD)"
