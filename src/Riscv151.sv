@@ -19,6 +19,32 @@ module Riscv151 (
   output logic [31:0] csr
 );
 
-  // Implement your core here, then delete this comment
+  // PC Section
+  // Stage 0 signal declaration
+  logic [CPU_ADDR_BITS-1:0] s0_PC;
+  logic [CPU_ADDR_BITS-1:0] s0_PCPlus4;
+  logic [CPU_ADDR_BITS-1:0] s0_NextPC;
+
+  // Stage 2 signal declaration
+  logic [CPU_DATA_BITS-1:0] s2_ALUout;
+
+  // Control logic signal declaration
+  logic s0_PCSel;
+  logic s0_PCWEn;
+
+  PCAdder PC_Adder (
+    .CurrentPC(s0_PC),
+    .PCPlus4(s0_PCPlus4)
+  );
+
+  assign s0_NextPC = s0_PCSel ? s2_ALUout : s0_PCPlus4;
+
+  PC PC(
+    .clk(clk),
+    .reset(reset),
+    .PCWEn(s0_PCWEn),
+    .NextPC(s0_NextPC),
+    .CurrentPC(s0_PC)
+  );
 
 endmodule
