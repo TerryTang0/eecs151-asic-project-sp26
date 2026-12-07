@@ -15,7 +15,7 @@ module Memory151 (
   input  logic [31:0] dcache_din,
   output logic [31:0] dcache_dout,
   output logic [31:0] icache_dout,    // Output of IMEM
-  output logic        stall,          // Select signal for the mux right after IMEM
+  output logic        stall,          // Memory stall signal
 
   // Arbiter <=> Main memory interface
   output logic                  mem_req_valid,
