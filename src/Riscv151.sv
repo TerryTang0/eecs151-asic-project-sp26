@@ -21,16 +21,13 @@ module Riscv151 (
 
   // PC Section
   // Stage 0 signal declaration
-  logic [CPU_ADDR_BITS-1:0] s0_PC;
-  logic [CPU_ADDR_BITS-1:0] s0_PCPlus4;
-  logic [CPU_ADDR_BITS-1:0] s0_NextPC;
+  logic [CPU_ADDR_BITS-1:0] s0_PC, s0_PCPlus4, s0_NextPC;
 
   // Stage 2 signal declaration
   logic [CPU_DATA_BITS-1:0] s2_ALUout;
 
   // Control logic signal declaration
-  logic s0_PCSel;
-  logic s0_PCWEn;
+  logic s0_PCSel, s0_PCWEn;
 
   PCAdder PC_Adder (
     .CurrentPC(s0_PC),
@@ -50,10 +47,39 @@ module Riscv151 (
 
 
   // Assign signals for IMEM
+  logic [CPU_ADDR_BITS-1:0]   s0_Instruction;
+  logic                       s0_Flush;
+
   assign icache_addr = s0_PC;
   assign icache_re = !reset;
-  assign icache_dout
-  assign s0_instruction = stall ? icache_dout : INSTR_NOP
+  assign s0_Instruction = s0_Flush ? INSTR_NOP : icache_dout;
+
+  // RegFile Section
+  // Declare the signal
+  logic [4:0]                 s0_RegReadIndex1, s0_RegReadIndex2, s2_RegWriteIndex;
+  logic [CPU_DATA_BITS-1:0]   s0_RegReadData1, s0_RegReadData2;
+  logic [CPU_ADDR_BITS-1:0]   s2_Instruction;
+  logic [CPU_DATA_BITS-1:0]   s2_WBData;
+  logic                       s0_RegWEn;     // Reg Write Enable signal from control logic
+
+  assign s0_RegReadIndex1 = s0_Instruction[19:15];
+  assign s0_RegReadIndex2 = s0_Instruction[24:20];
+  assign s2_RegWriteIndex = s2_Instruction[11:7];
+
+
+  // Initialize RegFile
+  RegFile RegFile(
+    .clk(clk),
+    .reset(reset),
+    .RegReadIndex1(s0_RegReadIndex1),
+    .RegReadIndex2(s0_RegReadIndex2),
+    .RegWriteIndex(s2_RegWriteIndex),
+    .RegWriteData(s2_WBData),
+    .RegWEn(s0_RegWEn),
+    .RegReadData1(s0_RegReadData1),
+    .RegReadData2(s0_RegReadData2)
+  );
+
 
 
 
