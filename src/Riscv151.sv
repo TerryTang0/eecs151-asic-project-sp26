@@ -37,6 +37,7 @@ module Riscv151 (
     .PCPlus4(s0_PCPlus4)
   );
 
+  // Mux right before PC
   assign s0_NextPC = s0_PCSel ? s2_ALUout : s0_PCPlus4;
 
   PC PC(
@@ -46,5 +47,14 @@ module Riscv151 (
     .NextPC(s0_NextPC),
     .CurrentPC(s0_PC)
   );
+
+
+  // Assign signals for IMEM
+  assign icache_addr = s0_PC;
+  assign icache_re = !reset;
+  assign icache_dout
+  assign s0_instruction = stall ? icache_dout : INSTR_NOP
+
+
 
 endmodule
