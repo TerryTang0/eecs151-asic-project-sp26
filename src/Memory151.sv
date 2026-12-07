@@ -8,14 +8,14 @@ module Memory151 (
 
   // Cache <=> CPU interface
   input  logic [31:0] dcache_addr,
-  input  logic [31:0] icache_addr,
+  input  logic [31:0] icache_addr,    // Input of IMEM
   input  logic [3:0]  dcache_we,
   input  logic        dcache_re,
-  input  logic        icache_re,
+  input  logic        icache_re,      // Input Read Enable control signal for IMEM
   input  logic [31:0] dcache_din,
   output logic [31:0] dcache_dout,
-  output logic [31:0] icache_dout,
-  output logic        stall,
+  output logic [31:0] icache_dout,    // Output of IMEM
+  output logic        stall,          // Select signal for the mux right after IMEM
 
   // Arbiter <=> Main memory interface
   output logic                  mem_req_valid,
