@@ -80,7 +80,47 @@ module Riscv151 (
     .RegReadData2(s0_RegReadData2)
   );
 
+  // Stage 0 to Stage 1
+  logic                       s0_s1_WEn;    // Write Enable control signal
+  logic [CPU_ADDR_BITS-1:0]   s1_PC;
+  logic [CPU_DATA_BITS-1:0]   s0_RegReadData1, s0_RegReadData2;
+  logic [CPU_DATA_BITS-1:0]   s1_RegReadData1, s1_RegReadData2, s1_Instruction;
 
+  // PC Register
+  Register s0_s1_PC(
+    .clk(clk),
+    .reset(reset),
+    .WEn(s0_s1_WEn),
+    .din(s0_PC),
+    .dout(s1_PC)
+  );
+
+  // RegReadData1 register
+  Register s0_s1_RegReadData1(
+    .clk(clk),
+    .reset(reset),
+    .WEn(s0_s1_WEn),
+    .din(s0_RegReadData1),
+    .dout(s1_RegReadData1)
+  )
+
+  // RegReadData2 register
+  Register s0_s1_RegReadData2(
+    .clk(clk),
+    .reset(reset),
+    .WEn(s0_s1_WEn),
+    .din(s0_RegReadData2),
+    .dout(s1_RegReadData2)
+  )
+
+  // Instruction register
+  Register s0_s1_Instruction(
+    .clk(clk),
+    .reset(reset),
+    .WEn(s0_s1_WEn),
+    .din(s0_Instruction),
+    .dout(s1_Instruction)
+  )
 
 
 endmodule
