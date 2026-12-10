@@ -102,7 +102,7 @@ module Riscv151 (
     .WEn(s0_s1_WEn),
     .din(s0_RegReadData1),
     .dout(s1_RegReadData1)
-  )
+  );
 
   // RegReadData2 register
   Register s0_s1_RegReadData2(
@@ -111,7 +111,7 @@ module Riscv151 (
     .WEn(s0_s1_WEn),
     .din(s0_RegReadData2),
     .dout(s1_RegReadData2)
-  )
+  );
 
   // Instruction register
   Register s0_s1_Instruction(
@@ -120,7 +120,20 @@ module Riscv151 (
     .WEn(s0_s1_WEn),
     .din(s0_Instruction),
     .dout(s1_Instruction)
-  )
+  );
+
+  // Declare stage 1 signal
+  logic [6:0]               s1_opcode;
+  logic [CPU_DATA_BITS-1:0] s1_imm;
+
+  assign s1_opcode = s1_Instruction [6:0];
+
+  // Immediate Generator
+  ImmGen ImmGen(
+    .opcode(s1_code),
+    .Instruction(s1_Instruction),
+    .Immediate(s1_imm)
+  );
 
 
 endmodule
