@@ -23,7 +23,7 @@ ALU_SRC := \
 	src/ALUTestVectorTestbench.sv
 
 # Register File
-REGFILE_TOP   := tb_RegFile
+REGFILE_TOP   := RegFile_tb
 REGFILE_BUILD := build/regfile
 REGFILE_EXE   := $(REGFILE_BUILD)/V$(REGFILE_TOP)
 
@@ -31,7 +31,7 @@ REGFILE_SRC := \
 	src/Opcode_pkg.sv \
 	src/const_pkg.sv \
 	src/RegFile.sv \
-	src/tb_RegFile.sv
+	src/RegFile_tb.sv
 
 .PHONY: help gen-vectors check-vectors build-alu run-alu sim-alu sim-rtl \
         runtest syn sta par sim-gl-syn sim-gl-par clean

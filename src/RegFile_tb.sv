@@ -3,7 +3,7 @@
 
 import const_pkg::*;
 
-module tb_RegFile;
+module RegFile_tb;
 
     localparam int ADDR_WIDTH = 5;
     localparam int DATA_WIDTH = CPU_DATA_BITS;
@@ -57,7 +57,7 @@ module tb_RegFile;
 
     initial begin
         $dumpfile("RegFile.vcd");
-        $dumpvars(0, tb_RegFile);
+        $dumpvars(0, RegFile_tb);
 
         // Initialize input
         reset = 1'b1;
