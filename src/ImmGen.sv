@@ -1,6 +1,7 @@
 `default_nettype none
 
 import const_pkg::*;
+import opcode_pkg::*;
 
 module ImmGen #(
     parameter int DATA_WIDTH = CPU_DATA_BITS
@@ -14,12 +15,12 @@ module ImmGen #(
             OPC_NOOP:   Immediate = '0;
             OPC_LUI,
             OPC_AUIPC:  Immediate = {Instruction[31:12], 12'b0};
-            OPC_JAL:    Immediate = {11{Instruction[20]}, Instruction[20:12], Instruction[30:21], 1'b0};
-            OPC_JALR:   Immediate = {20{Instruction[31]}, Instruction[31:20]};
-            OPC_BRANCH: Immediate = {21{Instruction[12]}, Instruction[7], Instruction[30:25], Instruction[11:8], 1'b0};
-            OPC_STORE:  Immediate = {20{Instruction[31], Instruction[31:25], Instruction[11:7]}},
+            OPC_JAL:    Immediate = {{12{Instruction[31]}}, Instruction[19:12], Instruction[20],Instruction[30:21], 1'b0};
+            OPC_JALR:   Immediate = {{20{Instruction[31]}}, Instruction[31:20]};
+            OPC_BRANCH: Immediate = {{21{Instruction[31]}}, Instruction[7], Instruction[30:25], Instruction[11:8], 1'b0};
+            OPC_STORE:  Immediate = {{20{Instruction[31]}}, Instruction[31:25], Instruction[11:7]};
             OPC_LOAD,
-            OPC_ARI_ITYPE:   Immediate = {21{Instruction[31]}, Instruction[30:20]};
+            OPC_ARI_ITYPE:   Immediate = {{21{Instruction[31]}}, Instruction[30:20]};
             default:    Immediate = '0;
         endcase
 
