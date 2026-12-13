@@ -44,12 +44,25 @@ IMMGEN_SRC := \
 	src/ImmGen.sv \
 	src/ImmGen_tb.sv
 
+# Branch Comparator
+BRANCHCOMP_TOP   := BranchComp_tb
+BRANCHCOMP_BUILD := build/branchcomp
+BRANCHCOMP_EXE   := $(BRANCHCOMP_BUILD)/V$(BRANCHCOMP_TOP)
+
+BRANCHCOMP_SRC := \
+	src/Opcode_pkg.sv \
+	src/const_pkg.sv \
+	src/BranchComp.sv \
+	src/BranchComp_tb.sv
+
 .PHONY: help gen-vectors check-vectors build-alu run-alu sim-alu sim-rtl \
         runtest syn sta par sim-gl-syn sim-gl-par clean
 
 .PHONY: build-regfile run-regfile sim-regfile
 
 .PHONY: build-immgen run-immgen sim-immgen sim-all
+
+.PHONY: build-branchcomp run-branchcomp sim-branchcomp
 
 help:
 	@echo 'Local EECS 151 ASIC flow'
@@ -68,6 +81,9 @@ help:
 	@echo '  build-immgen  Compile the ImmGen testbench'
 	@echo '  run-immgen    Build and run ImmGen tests'
 	@echo '  sim-immgen    Alias for run-immgen'
+	@echo '  build-branchcomp  Compile BranchComp testbench'
+	@echo '  run-branchcomp    Build and run BranchComp tests'
+	@echo '  sim-branchcomp    Alias for run-branchcomp'
 
 # Checkpoint 1: ALU verification
 # Generate deliberately, not on every simulation, for reproducible debugging.
@@ -149,9 +165,32 @@ run-immgen: $(IMMGEN_EXE)
 
 sim-immgen: run-immgen
 
-sim-all: sim-alu sim-regfile sim-immgen
+sim-all: sim-alu sim-regfile sim-immgen sim-branchcomp
+
+# Branch Comparator verification
+
+$(BRANCHCOMP_EXE): $(BRANCHCOMP_SRC) Makefile.local
+	mkdir -p "$(BRANCHCOMP_BUILD)"
+	$(VERILATOR) $(VFLAGS) \
+		--top-module $(BRANCHCOMP_TOP) \
+		--Mdir $(BRANCHCOMP_BUILD) \
+		$(BRANCHCOMP_SRC)
+
+build-branchcomp: $(BRANCHCOMP_EXE)
+
+run-branchcomp: $(BRANCHCOMP_EXE)
+	@cd "$(BRANCHCOMP_BUILD)" && { \
+		./V$(BRANCHCOMP_TOP) > sim.log 2>&1; status=$$?; \
+		cat sim.log; \
+		if [ $$status -ne 0 ]; then exit $$status; fi; \
+		if ! grep -Eiq '^All tests PASSED!?$$' sim.log; then \
+			echo 'BranchComp simulation failed.'; exit 1; \
+		fi; \
+	}
+
+sim-branchcomp: run-branchcomp
 
 
 
 clean:
-	rm -rf "$(ALU_BUILD)" "$(REGFILE_BUILD)" "$(IMMGEN_BUILD)"
+	rm -rf "$(ALU_BUILD)" "$(REGFILE_BUILD)" "$(IMMGEN_BUILD)" "$(BRANCHCOMP_BUILD)"
