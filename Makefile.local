@@ -7,7 +7,7 @@
 VERILATOR ?= verilator
 PYTHON    ?= python3
 
-VFLAGS ?= --binary --timing --trace-vcd -Wno-fatal -Wno-TIMESCALEMOD
+VFLAGS ?= --binary --timing --trace-vcd --assert -Wno-fatal -Wno-TIMESCALEMOD
 
 ALU_TOP   := ALUTestVectorTestbench
 ALU_BUILD := build/alu
@@ -33,10 +33,23 @@ REGFILE_SRC := \
 	src/RegFile.sv \
 	src/RegFile_tb.sv
 
+# Immediate Generator
+IMMGEN_TOP   := ImmGen_tb
+IMMGEN_BUILD := build/immgen
+IMMGEN_EXE   := $(IMMGEN_BUILD)/V$(IMMGEN_TOP)
+
+IMMGEN_SRC := \
+	src/Opcode_pkg.sv \
+	src/const_pkg.sv \
+	src/ImmGen.sv \
+	src/ImmGen_tb.sv
+
 .PHONY: help gen-vectors check-vectors build-alu run-alu sim-alu sim-rtl \
         runtest syn sta par sim-gl-syn sim-gl-par clean
 
 .PHONY: build-regfile run-regfile sim-regfile
+
+.PHONY: build-immgen run-immgen sim-immgen sim-all
 
 help:
 	@echo 'Local EECS 151 ASIC flow'
@@ -49,9 +62,12 @@ help:
 	@echo '  build-regfile Compile the register file testbench'
 	@echo '  run-regfile   Build and run register file tests'
 	@echo '  sim-regfile   Alias for run-regfile'
-	@echo '  sim-all       Run ALU and register file tests'
-	@echo '  clean         Remove ALU and register file build directories'
+	@echo '  sim-all       Run all component testbenches'
+	@echo '  clean         Remove all component build directories'
 	@echo '  Future: runtest syn sta par sim-gl-syn sim-gl-par (not configured)'
+	@echo '  build-immgen  Compile the ImmGen testbench'
+	@echo '  run-immgen    Build and run ImmGen tests'
+	@echo '  sim-immgen    Alias for run-immgen'
 
 # Checkpoint 1: ALU verification
 # Generate deliberately, not on every simulation, for reproducible debugging.
@@ -110,7 +126,32 @@ run-regfile: $(REGFILE_EXE)
 
 sim-regfile: run-regfile
 
+# Immediate Generator verification
+
+$(IMMGEN_EXE): $(IMMGEN_SRC) Makefile.local
+	mkdir -p "$(IMMGEN_BUILD)"
+	$(VERILATOR) $(VFLAGS) \
+		--top-module $(IMMGEN_TOP) \
+		--Mdir $(IMMGEN_BUILD) \
+		$(IMMGEN_SRC)
+
+build-immgen: $(IMMGEN_EXE)
+
+run-immgen: $(IMMGEN_EXE)
+	@cd "$(IMMGEN_BUILD)" && { \
+		./V$(IMMGEN_TOP) > sim.log 2>&1; status=$$?; \
+		cat sim.log; \
+		if [ $$status -ne 0 ]; then exit $$status; fi; \
+		if ! grep -Eiq '^All tests PASSED!?$$' sim.log; then \
+			echo 'ImmGen simulation failed.'; exit 1; \
+		fi; \
+	}
+
+sim-immgen: run-immgen
+
+sim-all: sim-alu sim-regfile sim-immgen
+
 
 
 clean:
-	rm -rf "$(ALU_BUILD)" "$(REGFILE_BUILD)"
+	rm -rf "$(ALU_BUILD)" "$(REGFILE_BUILD)" "$(IMMGEN_BUILD)"
