@@ -36,4 +36,37 @@ module RegFile #(
 
     assign RegReadData1 = (RegReadIndex1 == 0) ? 0 : regfile[RegReadIndex1];
     assign RegReadData2 = (RegReadIndex2 == 0) ? 0 : regfile[RegReadIndex2];
+
+    // x0 Assertion
+    `ifndef SYNTHESIS
+
+        // Check if x0 in RegFile keeps value 0
+        property internal_x0;
+            @(posedge clk) disable iff (reset)
+            (regfile[0] == 32'b0);
+        endproperty
+
+        assert property(internal_x0)
+            else $error("x0 in RegFile is NOT 0!");
+        
+        // Check if port 1 read x0 as 0
+        property rs1_x0;
+            @(posedge clk) disable iff (reset)
+            (RegReadIndex1 == 5'b0) |-> (RegReadData1 == 32'b0);
+        endproperty
+
+        assert property(rs1_x0)
+            else $error("Port 1 read non-zero for x0!");
+        
+        // Check if port 2 read x0 as 0
+        property rs2_x0;
+            @(posedge clk) disable iff (reset)
+            (RegReadIndex2 == 5'b0) |-> (RegReadData2 == 32'b0);
+        endproperty
+
+        assert property(rs2_x0)
+            else $error("Port 2 read non-zero for x0!");
+    
+    `endif
+        
 endmodule
