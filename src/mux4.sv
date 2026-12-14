@@ -6,7 +6,7 @@ module mux4 #(
     parameter int unsigned DATA_WIDTH = CPU_DATA_BITS
 ) (
     input   logic [CPU_DATA_BITS-1:0]   d0, d1, d2, d3,
-    input   logic                       sel,
+    input   logic [1:0]                 sel,
     output  logic [CPU_DATA_BITS-1:0]   y
 );
     always_comb begin
