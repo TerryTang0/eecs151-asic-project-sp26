@@ -117,7 +117,7 @@ module RegFile_tb;
         @(negedge clk);
         RegWEn = 1;
         RegWriteIndex = 5'd0;
-        RegWriteData = 5'd5;
+        RegWriteData = 32'd5;
         RegReadIndex1 = 5'd0;
         RegReadIndex2 = 5'd0;
 
