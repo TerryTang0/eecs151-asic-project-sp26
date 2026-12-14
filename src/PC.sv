@@ -19,6 +19,21 @@ module PC #(
             CurrentPC <= NextPC;
         end
     end
+
+
+    // PC_RESET Assertion
+    `ifndef SYNTHESIS
+
+        property PC_reset;
+            @(posedge clk)
+            reset |=> (CurrentPC == PC_RESET);
+        endproperty
+    
+        assert property(PC_reset)
+            else $error ("PC reset FAILED!");
+    
+    `endif
+
 endmodule
             
 
