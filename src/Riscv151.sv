@@ -47,38 +47,11 @@ module Riscv151 (
 
 
   // Assign signals for IMEM
-  logic [CPU_ADDR_BITS-1:0]   s0_Instruction;
-  logic                       s0_Flush;
+  logic [CPU_ADDR_BITS-1:0]   s1_Instruction;
+  logic                       s1_Flush;
 
   assign icache_addr = s0_PC;
   assign icache_re = !reset;
-  assign s0_Instruction = s0_Flush ? INSTR_NOP : icache_dout;
-
-  // RegFile Section
-  // Declare the signal
-  logic [4:0]                 s0_RegReadIndex1, s0_RegReadIndex2, s2_RegWriteIndex;
-  logic [CPU_DATA_BITS-1:0]   s0_RegReadData1, s0_RegReadData2;
-  logic [CPU_ADDR_BITS-1:0]   s2_Instruction;
-  logic [CPU_DATA_BITS-1:0]   s2_WBData;
-  logic                       s2_RegWEn;     // Reg Write Enable signal from control logic
-
-  assign s0_RegReadIndex1 = s0_Instruction[19:15];
-  assign s0_RegReadIndex2 = s0_Instruction[24:20];
-  assign s2_RegWriteIndex = s2_Instruction[11:7];
-
-
-  // Initialize RegFile
-  RegFile RegFile(
-    .clk(clk),
-    .reset(reset),
-    .RegReadIndex1(s0_RegReadIndex1),
-    .RegReadIndex2(s0_RegReadIndex2),
-    .RegWriteIndex(s2_RegWriteIndex),
-    .RegWriteData(s2_WBData),
-    .RegWEn(s2_RegWEn),
-    .RegReadData1(s0_RegReadData1),
-    .RegReadData2(s0_RegReadData2)
-  );
 
   // Stage 0 to Stage 1
   // Singal declaration
@@ -95,38 +68,41 @@ module Riscv151 (
     .dout(s1_PC)
   );
 
-  // RegReadData1 register
-  Register s0_s1_RegReadData1(
+  // IMEM NOP mux
+  assign s1_Instruction = s1_Flush ? INSTR_NOP : icache_dout;
+
+  // RegFile Section
+  // Declare the signal
+  logic [4:0]                 s1_RegReadIndex1, s1_RegReadIndex2, s2_RegWriteIndex;
+  logic [CPU_DATA_BITS-1:0]   s1_RegReadData1, s1_RegReadData2;
+  logic [CPU_ADDR_BITS-1:0]   s2_Instruction;
+  logic [CPU_DATA_BITS-1:0]   s2_WBData;
+  logic                       s2_RegWEn;     // Reg Write Enable signal from control logic
+
+  assign s1_RegReadIndex1 = s1_Instruction[19:15];
+  assign s1_RegReadIndex2 = s1_Instruction[24:20];
+  assign s2_RegWriteIndex = s2_Instruction[11:7];
+
+
+  // Initialize RegFile
+  RegFile RegFile(
     .clk(clk),
     .reset(reset),
-    .WEn(s0_s1_WEn),
-    .din(s0_RegReadData1),
-    .dout(s1_RegReadData1)
+    .RegReadIndex1(s1_RegReadIndex1),
+    .RegReadIndex2(s1_RegReadIndex2),
+    .RegWriteIndex(s2_RegWriteIndex),
+    .RegWriteData(s2_WBData),
+    .RegWEn(s2_RegWEn),
+    .RegReadData1(s1_RegReadData1),
+    .RegReadData2(s1_RegReadData2)
   );
 
-  // RegReadData2 register
-  Register s0_s1_RegReadData2(
-    .clk(clk),
-    .reset(reset),
-    .WEn(s0_s1_WEn),
-    .din(s0_RegReadData2),
-    .dout(s1_RegReadData2)
-  );
-
-  // Instruction register
-  Register s0_s1_Instruction(
-    .clk(clk),
-    .reset(reset),
-    .WEn(s0_s1_WEn),
-    .din(s0_Instruction),
-    .dout(s1_Instruction)
-  );
 
   // Declare stage 1 signal
   logic [6:0]               s1_opcode;
   logic [CPU_DATA_BITS-1:0] s1_imm;
 
-  assign s1_opcode = s1_Instruction [6:0];
+  assign s1_opcode = s1_Instruction[6:0];
 
   // Immediate Generator
   ImmGen ImmGen(
