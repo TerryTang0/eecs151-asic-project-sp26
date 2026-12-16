@@ -53,11 +53,13 @@ module Riscv151 (
   assign icache_addr = s0_PC;
   assign icache_re = !reset;
 
-  // Stage 0 to Stage 1
+  // Stage 0 to Stage 1 pipeline register
   // Singal declaration
   logic                       s0_s1_WEn;    // Write Enable control signal
   logic [CPU_ADDR_BITS-1:0]   s1_PC;
   logic [CPU_DATA_BITS-1:0]   s1_RegReadData1, s1_RegReadData2, s1_Instruction;
+
+  assign s0_s1_WEn = !reset;
 
   // PC Register
   Register s0_s1_PC(
@@ -171,11 +173,13 @@ module Riscv151 (
     .out(s1_ALUout)
   );
 
-  // Stage 1 to Stage 2
+  // Stage 1 to Stage 2 pipeline registers
   // Declare control and output signals
   logic                     s1_s2_WEn;
   logic [CPU_ADDR_BITS-1:0] s2_PC;
   logic [CPU_DATA_BITS-1:0] s2_ALUout, s2_RegReadData2, s2_Instruction, s2_Imm;
+
+  assign s1_s2_WEn = !reset;
 
   Register s1_s2_PC(
     .clk(clk),
