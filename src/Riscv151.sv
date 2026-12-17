@@ -35,7 +35,13 @@ module Riscv151 (
   );
 
   // Mux right before PC
-  assign s0_NextPC = s0_PCSel ? s1_ALUout : s0_PCPlus4;
+  mux4 PC_mux(
+    .d0(s0_PCPlus4),
+    .d1(s1_ALUout),
+    .d2(s0_PC),
+    .sel(s0_PCSel),
+    .y(s0_nextPC)
+  )
 
   PC PC(
     .clk(clk),
