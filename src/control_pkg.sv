@@ -12,7 +12,6 @@ package control_pkg;
 
     // Signals pack for stage 1
     typedef struct packed (
-        logic       Flush;
         logic       RegWEn;
         logic       BrEq;
         logic       BrLt;
@@ -22,10 +21,11 @@ package control_pkg;
 
     // Signals pack for stage 2
     typedef struct packed (
+        logic       Flush;
         logic       CSRSel;
         logic [3:0] MemWEn;
         logic       MenRead;
         logic [1:0] WBSel;
-    ) s2_ctrl_t;
+    ) s1_s2_ctrl_t;
 
 endpackage
