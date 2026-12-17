@@ -62,7 +62,7 @@ module Riscv151 (
   // Stage 0 to Stage 1 pipeline register
   // Singal declaration
   logic                       s0_s1_WEn;    // Write Enable control signal
-  logic [CPU_ADDR_BITS-1:0]   s1_PCplus4;
+  logic [CPU_ADDR_BITS-1:0]   s1_PC;
   logic [CPU_DATA_BITS-1:0]   s1_RegReadData1, s1_RegReadData2, s1_Instruction;
 
   assign s0_s1_WEn = !reset;
@@ -72,8 +72,8 @@ module Riscv151 (
     .clk(clk),
     .reset(reset),
     .WEn(s0_s1_WEn),
-    .din(s0_PCplus4),
-    .dout(s1_PCplus4)
+    .din(s0_PC),
+    .dout(s1_PC)
   );
 
   // IMEM NOP mux
@@ -125,8 +125,6 @@ module Riscv151 (
   logic s1_BrEq;
   logic s1_BrLt;
 
-  s1_BrUn = (s1_opcode == OPC_BRANCH) && s1_Instruction[13];
-
   BranchComp BranchComp(
     .rs1(s1_RegReadData1),
     .rs2(s1_RegReadData2),
@@ -142,7 +140,7 @@ module Riscv151 (
 
   mux4 ASel(
     .d0(s1_RegReadData1),
-    .d1(s1_PCplus4),
+    .d1(s1_PC),
     .d2(s2_WBData),
     .sel(s1_ASel),
     .y(s1_ASelOut)
@@ -182,7 +180,7 @@ module Riscv151 (
   // Stage 1 to Stage 2 pipeline registers
   // Declare control and output signals
   logic                     s1_s2_WEn;
-  logic [CPU_ADDR_BITS-1:0] s2_PCplus4;
+  logic [CPU_ADDR_BITS-1:0] s2_PC;
   logic [CPU_DATA_BITS-1:0] s2_ALUout, s2_RegReadData2, s2_Instruction, s2_Imm;
 
   assign s1_s2_WEn = !reset;
@@ -191,8 +189,8 @@ module Riscv151 (
     .clk(clk),
     .reset(reset),
     .WEn(s1_s2_WEn),
-    .din(s1_PCplus4),
-    .dout(s2_PCplus4)
+    .din(s1_PC),
+    .dout(s2_PC)
   );
 
   Register s1_s2_ALU_out(
@@ -314,6 +312,14 @@ module Riscv151 (
   
   `endif
 
+  // PC plus 4
+  logic [CPU_ADDR_BITS-1:0] s2_PCplus4;
+
+  PCAdder s2_PC_Adder (
+    .CurrentPC(s2_PC),
+    .PCPlus4(s2_PCplus4)
+  );
+  
 
   // WB mux
   // Declare control signal
