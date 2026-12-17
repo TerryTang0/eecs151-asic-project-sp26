@@ -24,7 +24,7 @@ module Riscv151 (
   logic [CPU_ADDR_BITS-1:0] s0_PC, s0_PCPlus4, s0_NextPC;
 
   // Stage 2 signal declaration
-  logic [CPU_DATA_BITS-1:0] s2_ALUout;
+  logic [CPU_DATA_BITS-1:0] s1_ALUout;
 
   // Control logic signal declaration
   logic s0_PCSel, s0_PCWEn;
@@ -35,7 +35,7 @@ module Riscv151 (
   );
 
   // Mux right before PC
-  assign s0_NextPC = s0_PCSel ? s2_ALUout : s0_PCPlus4;
+  assign s0_NextPC = s0_PCSel ? s1_ALUout : s0_PCPlus4;
 
   PC PC(
     .clk(clk),
@@ -133,10 +133,9 @@ module Riscv151 (
   logic [CPU_DATA_BITS-1:0] s1_ASelOut;
 
   mux4 ASel(
-    .d0(s2_ALUout),
-    .d1(s2_WBData),
-    .d2(s1_PC),
-    .d3(s1_RegReadData1),
+    .d0(s2_WBData),
+    .d1(s1_PC),
+    .d2(s1_RegReadData1),
     .sel(s1_ASel),
     .y(s1_ASelOut)
   );
@@ -164,7 +163,6 @@ module Riscv151 (
   );
 
   // ALU
-  logic [CPU_DATA_BITS-1:0] s1_ALUout;
 
   ALU ALU(
     .A(s1_ASelOut),
