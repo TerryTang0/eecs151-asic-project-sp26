@@ -119,6 +119,8 @@ module Riscv151 (
   logic s1_BrEq;
   logic s1_BrLt;
 
+  s1_BrUn = (s1_opcode == OPC_BRANCH) && s1_Instruction[13];
+
   BranchComp BranchComp(
     .rs1(s1_RegReadData1),
     .rs2(s1_RegReadData2),
@@ -313,8 +315,8 @@ module Riscv151 (
 
   mux4 WBSel(
     .d0(s2_MemReadData2),
-    .d1(s2_PC),
-    .d2(s2_ALUout),
+    .d1(s2_ALUout),
+    .d2(s2_PC),
     .d3('0),
     .sel(s2_WBSel),
     .y(s2_WBData)
