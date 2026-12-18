@@ -1,5 +1,5 @@
 # EECS 151 ASIC Project (Spring 2026)
-# RV32I 3-Stage Pipelined CPU — RTL-to-GDSII ASIC Design
+## RV32I 3-Stage Pipelined CPU — RTL-to-GDSII ASIC Design
 
 A 32-bit RISC-V (RV32I) 3-stage pipelined CPU design using **SystemVerilog**.
 
