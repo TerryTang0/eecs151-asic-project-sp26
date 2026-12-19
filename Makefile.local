@@ -55,6 +55,18 @@ BRANCHCOMP_SRC := \
 	src/BranchComp.sv \
 	src/BranchComp_tb.sv
 
+# Control Logic
+CONTROLLOGIC_TOP   := ControlLogic_tb
+CONTROLLOGIC_BUILD := build/controllogic
+CONTROLLOGIC_EXE   := $(CONTROLLOGIC_BUILD)/V$(CONTROLLOGIC_TOP)
+
+CONTROLLOGIC_SRC := \
+	src/Opcode_pkg.sv \
+	src/const_pkg.sv \
+	src/control_pkg.sv \
+	src/ControlLogic.sv \
+	src/ControlLogic_tb.sv
+
 .PHONY: help gen-vectors check-vectors build-alu run-alu sim-alu sim-rtl \
         runtest syn sta par sim-gl-syn sim-gl-par clean
 
@@ -63,6 +75,8 @@ BRANCHCOMP_SRC := \
 .PHONY: build-immgen run-immgen sim-immgen sim-all
 
 .PHONY: build-branchcomp run-branchcomp sim-branchcomp
+
+.PHONY: build-controllogic run-controllogic sim-controllogic
 
 help:
 	@echo 'Local EECS 151 ASIC flow'
@@ -84,6 +98,9 @@ help:
 	@echo '  build-branchcomp  Compile BranchComp testbench'
 	@echo '  run-branchcomp    Build and run BranchComp tests'
 	@echo '  sim-branchcomp    Alias for run-branchcomp'
+	@echo '  build-controllogic  Compile ControlLogic testbench'
+	@echo '  run-controllogic    Build and run ControlLogic tests'
+	@echo '  sim-controllogic    Alias for run-controllogic'
 
 # Checkpoint 1: ALU verification
 # Generate deliberately, not on every simulation, for reproducible debugging.
@@ -165,7 +182,7 @@ run-immgen: $(IMMGEN_EXE)
 
 sim-immgen: run-immgen
 
-sim-all: sim-alu sim-regfile sim-immgen sim-branchcomp
+sim-all: sim-alu sim-regfile sim-immgen sim-branchcomp sim-controllogic
 
 # Branch Comparator verification
 
@@ -190,7 +207,31 @@ run-branchcomp: $(BRANCHCOMP_EXE)
 
 sim-branchcomp: run-branchcomp
 
+# Control Logic verification
+
+$(CONTROLLOGIC_EXE): $(CONTROLLOGIC_SRC) Makefile.local
+	mkdir -p "$(CONTROLLOGIC_BUILD)"
+	$(VERILATOR) $(VFLAGS) \
+		--top-module $(CONTROLLOGIC_TOP) \
+		--Mdir $(CONTROLLOGIC_BUILD) \
+		$(CONTROLLOGIC_SRC)
+
+build-controllogic: $(CONTROLLOGIC_EXE)
+
+run-controllogic: $(CONTROLLOGIC_EXE)
+	@cd "$(CONTROLLOGIC_BUILD)" && { \
+		./V$(CONTROLLOGIC_TOP) > sim.log 2>&1; status=$$?; \
+		cat sim.log; \
+		if [ $$status -ne 0 ]; then exit $$status; fi; \
+		if ! grep -Eiq '^All tests PASSED!?$$' sim.log; then \
+			echo 'ControlLogic simulation failed.'; exit 1; \
+		fi; \
+	}
+
+sim-controllogic: run-controllogic
+
 
 
 clean:
-	rm -rf "$(ALU_BUILD)" "$(REGFILE_BUILD)" "$(IMMGEN_BUILD)" "$(BRANCHCOMP_BUILD)"
+	rm -rf "$(ALU_BUILD)" "$(REGFILE_BUILD)" "$(IMMGEN_BUILD)" \
+		"$(BRANCHCOMP_BUILD)" "$(CONTROLLOGIC_BUILD)"
