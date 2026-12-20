@@ -12,6 +12,8 @@ package control_pkg;
 
     // Signals pack for stage 1
     typedef struct packed {
+        logic       BranchA;
+        logic       BranchB;
         logic       BrEq;
         logic       BrLt;
         logic [1:0] ASel;

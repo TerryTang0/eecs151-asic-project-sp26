@@ -205,7 +205,7 @@ module ControlLogic_tb;
 
         s1_Instruction = 32'h51e29073;
 
-        exp_s1_s2_ctrl.CSRSel = 1'b0;
+        exp_s1_ctrl.CSRSel = 1'b0;
         exp_s1_s2_ctrl.CSRWEn = 1'b1;
 
         ControlLogic_Check("Test 12: CSRRW", exp_s0_ctrl, exp_s1_ctrl, exp_s1_s2_ctrl);
@@ -215,7 +215,7 @@ module ControlLogic_tb;
 
         s1_Instruction = 32'h51e2D073;
 
-        exp_s1_s2_ctrl.CSRSel = 1'b1;
+        exp_s1_ctrl.CSRSel = 1'b1;
         exp_s1_s2_ctrl.CSRWEn = 1'b1;
 
         ControlLogic_Check("Test 13: CSRRWI", exp_s0_ctrl, exp_s1_ctrl, exp_s1_s2_ctrl);
@@ -250,6 +250,44 @@ module ControlLogic_tb;
         exp_s1_s2_ctrl.RegWEn = 1'b1;
 
         ControlLogic_Check("Test 15: forward_B", exp_s0_ctrl, exp_s1_ctrl, exp_s1_s2_ctrl);
+
+        // Test 16. Data forwarding to BranchA
+        ClearExp();
+
+        s1_Instruction = 32'h00208663;  // beq	x1,x2,2044 (from beq.dump test_3)
+        s2_Instruction = 32'h00100093;  // li x1, 1
+        BrEq           = 1'b1;
+        BrLt           = 1'b0;
+
+        exp_s0_ctrl.PCWEn    = 1'b1;
+        exp_s0_ctrl.PCSel    = 2'b01;
+        exp_s1_ctrl.BranchA = 1'b1;
+        exp_s1_ctrl.BranchB = 1'b0;
+        exp_s1_ctrl.ASel     = 2'b01;
+        exp_s1_ctrl.BSel     = 2'b01;
+        exp_s1_ctrl.BrUn     = 1'b0;
+        exp_s1_s2_ctrl.Flush = 1'b1;
+
+        ControlLogic_Check("Test 16: BranchA", exp_s0_ctrl, exp_s1_ctrl, exp_s1_s2_ctrl);
+
+        // Test 17. Data forwarding to BranchB
+        ClearExp();
+
+        s1_Instruction = 32'h00208663;  // beq	x1,x2,2044 (from beq.dump test_3)
+        s2_Instruction = 32'h00100113;  // li x2, 1
+        BrEq           = 1'b1;
+        BrLt           = 1'b0;
+
+        exp_s0_ctrl.PCWEn    = 1'b1;
+        exp_s0_ctrl.PCSel    = 2'b01;
+        exp_s1_ctrl.BranchA = 1'b0;
+        exp_s1_ctrl.BranchB = 1'b1;
+        exp_s1_ctrl.ASel     = 2'b01;
+        exp_s1_ctrl.BSel     = 2'b01;
+        exp_s1_ctrl.BrUn     = 1'b0;
+        exp_s1_s2_ctrl.Flush = 1'b1;
+
+        ControlLogic_Check("Test 17: BranchB", exp_s0_ctrl, exp_s1_ctrl, exp_s1_s2_ctrl);
 
 
         if (error == 0) begin

@@ -78,11 +78,25 @@ module ControlLogic #(
                         FNC_BGEU: s0_ctrl.PCSel = {1'b0, !BrLt};
                         default: ;
                     endcase
+
+                    s1_ctrl.ASel = 2'b01;
+                    s1_ctrl.BSel = 2'b01;
+
+                    if ((s2_ctrl.RegWEn == 1'b1) && 
+                        (s2_Instruction[11:7] == s1_Instruction[19:15]) && 
+                        (s1_Instruction[19:15] != '0)) begin
+                        s1_ctrl.BranchA = 1'b1;
+                    end
+
+                    if ((s2_ctrl.RegWEn == 1'b1) && 
+                        (s2_Instruction[11:7] == s1_Instruction[24:20]) && 
+                        (s1_Instruction[24:20] != '0)) begin
+                        s1_ctrl.BranchB = 1'b1;
+                    end
+
                     if (s0_ctrl.PCSel == 2'b01) begin
                         s1_s2_ctrl.Flush = 1'b1;
                     end
-                    s1_ctrl.ASel = 2'b01;
-                    s1_ctrl.BSel = 2'b01;
                 end
 
                 OPC_STORE: begin
