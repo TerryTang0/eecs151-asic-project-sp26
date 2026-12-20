@@ -1,6 +1,7 @@
 `default_nettype none
 
 import const_pkg::*;
+import control_pkg::*;
 
 module Riscv151 (
   input  logic        clk,
@@ -26,9 +27,6 @@ module Riscv151 (
   // Stage 2 signal declaration
   logic [CPU_DATA_BITS-1:0] s1_ALUout;
 
-  // Control logic signal declaration
-  logic s0_PCSel, s0_PCWEn;
-
   PCAdder PC_Adder (
     .CurrentPC(s0_PC),
     .PCPlus4(s0_PCplus4)
@@ -39,22 +37,22 @@ module Riscv151 (
     .d0(s0_PCplus4),
     .d1(s1_ALUout),
     .d2(s0_PC),
-    .sel(s0_PCSel),
-    .y(s0_nextPC)
-  )
+    .d3('0),
+    .sel(s0_ctrl.PCSel),
+    .y(s0_NextPC)
+  );
 
   PC PC(
     .clk(clk),
     .reset(reset),
-    .PCWEn(s0_PCWEn),
+    .PCWEn(s0_ctrl.PCWEn),
     .NextPC(s0_NextPC),
     .CurrentPC(s0_PC)
   );
 
 
   // Assign signals for IMEM
-  logic [CPU_ADDR_BITS-1:0]   s1_Instruction;
-  logic                       s1_Flush;
+  logic [CPU_INST_BITS-1:0]   s1_Instruction;
 
   assign icache_addr = s0_PC;
   assign icache_re = !reset;
@@ -63,7 +61,7 @@ module Riscv151 (
   // Singal declaration
   logic                       s0_s1_WEn;    // Write Enable control signal
   logic [CPU_ADDR_BITS-1:0]   s1_PC;
-  logic [CPU_DATA_BITS-1:0]   s1_RegReadData1, s1_RegReadData2, s1_Instruction;
+  logic [CPU_DATA_BITS-1:0]   s1_RegReadData1, s1_RegReadData2;
 
   assign s0_s1_WEn = !reset;
 
@@ -77,15 +75,31 @@ module Riscv151 (
   );
 
   // IMEM NOP mux
-  assign s1_Instruction = s1_Flush ? INSTR_NOP : icache_dout;
+  assign s1_Instruction = s2_ctrl.Flush ? INSTR_NOP : icache_dout;
+
+  // Control logic signal declaration
+  s0_ctrl_t                   s0_ctrl;
+  s1_ctrl_t                   s1_ctrl;
+  s1_s2_ctrl_t                s1_s2_ctrl;
+  s1_s2_ctrl_t                s2_ctrl;
+  logic [CPU_INST_BITS-1:0]   s2_Instruction;
+
+  ControlLogic Control_Logic(
+    .s1_Instruction(s1_Instruction),
+    .s2_Instruction(s2_Instruction),
+    .reset(reset),
+    .BrEq(s1_BrEq),
+    .BrLt(s1_BrLt),
+    .s2_ctrl(s2_ctrl),
+    .s0_ctrl(s0_ctrl),
+    .s1_ctrl(s1_ctrl),
+    .s1_s2_ctrl(s1_s2_ctrl)
+  );
 
   // RegFile Section
   // Declare the signal
   logic [4:0]                 s1_RegReadIndex1, s1_RegReadIndex2, s2_RegWriteIndex;
-  logic [CPU_DATA_BITS-1:0]   s1_RegReadData1, s1_RegReadData2;
-  logic [CPU_ADDR_BITS-1:0]   s2_Instruction;
   logic [CPU_DATA_BITS-1:0]   s2_WBData;
-  logic                       s2_RegWEn;     // Reg Write Enable signal from control logic
 
   assign s1_RegReadIndex1 = s1_Instruction[19:15];
   assign s1_RegReadIndex2 = s1_Instruction[24:20];
@@ -100,7 +114,7 @@ module Riscv151 (
     .RegReadIndex2(s1_RegReadIndex2),
     .RegWriteIndex(s2_RegWriteIndex),
     .RegWriteData(s2_WBData),
-    .RegWEn(s2_RegWEn),
+    .RegWEn(s2_ctrl.RegWEn),
     .RegReadData1(s1_RegReadData1),
     .RegReadData2(s1_RegReadData2)
   );
@@ -121,36 +135,41 @@ module Riscv151 (
 
   // Branch Comparator
   // Declare control signal
-  logic s1_BrUn;
   logic s1_BrEq;
   logic s1_BrLt;
 
   BranchComp BranchComp(
     .rs1(s1_RegReadData1),
     .rs2(s1_RegReadData2),
-    .BrUn(s1_BrUn),
+    .BrUn(s1_ctrl.BrUn),
     .BrEq(s1_BrEq),
     .BrLt(s1_BrLt)
   );
 
   // ASel Mux
-  // Declare control and data signal
-  logic [1:0]               s1_ASel;
+  // Declare data signal
   logic [CPU_DATA_BITS-1:0] s1_ASelOut;
 
   mux4 ASel(
     .d0(s1_RegReadData1),
     .d1(s1_PC),
     .d2(s2_WBData),
-    .sel(s1_ASel),
+    .d3('0),
+    .sel(s1_ctrl.ASel),
     .y(s1_ASelOut)
   );
 
   // BSel Mux
-  logic                     s1_BSel;
   logic [CPU_DATA_BITS-1:0] s1_BSelOut;
 
-  assign s1_BSelOut = s1_BSel ? s1_imm : s1_RegReadData2;
+  mux4 BSel(
+    .d0(s1_RegReadData2),
+    .d1(s1_imm),
+    .d2(s2_WBData),
+    .d3('0),
+    .sel(s1_ctrl.BSel),
+    .y(s1_BSelOut)
+  );
 
   // ALU section
   // ALU dec
@@ -174,14 +193,19 @@ module Riscv151 (
     .A(s1_ASelOut),
     .B(s1_BSelOut),
     .ALUop(s1_ALUop),
-    .out(s1_ALUout)
+    .Out(s1_ALUout)
   );
+
+  // CSR mux
+  logic [CPU_DATA_BITS-1:0] s1_CSRData;
+
+  assign s1_CSRData = s1_ctrl.CSRSel ? s1_imm : s1_ASelOut;
 
   // Stage 1 to Stage 2 pipeline registers
   // Declare control and output signals
   logic                     s1_s2_WEn;
   logic [CPU_ADDR_BITS-1:0] s2_PC;
-  logic [CPU_DATA_BITS-1:0] s2_ALUout, s2_RegReadData2, s2_Instruction, s2_Imm;
+  logic [CPU_DATA_BITS-1:0] s2_ALUout, s2_RegReadData2, s2_CSRData;
 
   assign s1_s2_WEn = !reset;
 
@@ -217,42 +241,57 @@ module Riscv151 (
     .dout(s2_Instruction)
   );
 
-  Register s1_s2_Imm(
+  Register s1_s2_CSRData(
     .clk(clk),
     .reset(reset),
     .WEn(s1_s2_WEn),
-    .din(s1_Imm),
-    .dout(s2_Imm)
+    .din(s1_CSRData),
+    .dout(s2_CSRData)
+  );
+
+  Register #(
+    .DATA_WIDTH($bits(s2_ctrl))
+  ) s1_s2_CL (
+    .clk(clk),
+    .reset(reset),
+    .WEn(s1_s2_WEn),
+    .din(s1_s2_ctrl),
+    .dout(s2_ctrl)
   );
 
   // CSR section
-  // Declare control and output signal
-  logic                       s2_CSRSel, s2_CSR_WEn;
-  logic [CPU_DATA_BITS-1:0]   s2_CSRData, s2_CSRout;
-  
-  // CSR mux
-  assign s2_CSRData = s2_CSRSel ? s2_Imm : s2_ALUout;
+  // Declare data signals
+  logic [CPU_DATA_BITS-1:0] s2_CSRout;
 
   //CSR
   CSR CSR(
     .clk(clk),
     .reset(reset),
     .CSRData(s2_CSRData),
-    .CSRWrite(s2_CSR_WEn),
-    .output(s2_CSRout)
+    .CSRWrite(s2_ctrl.CSRWEn),
+    .q(s2_CSRout)
   );
 
-  assign CSR = s2_CSRout;
+  assign csr = s2_CSRout;
 
   // DMEM
-  logic [3:0]               s2_MemWEn;    // Write mask (sw, sh, sb)
-  logic                     s2_MemRead;   // Determined by opcode of load instruction
   logic [CPU_DATA_BITS-1:0] s2_MemReadData2;
 
-  assign dcache_addr = s2_ALUout;
-  assign dcache_we = s2_MemWEn;
-  assign dcache_re = s2_MemRead;
-  assign dcache_din = s2_RegReadData2;
+  always_comb begin
+    dcache_addr = s2_ALUout;
+    dcache_we = 4'b0000;
+    dcache_re = s2_ctrl.MemRead;
+    dcache_din = s2_RegReadData2;
+
+    if (s2_ctrl.RegWEn == 1'b1) begin
+      case(s2_Instruction[14:12])
+        FNC_SB: dcache_we = 4'b0001 << s2_ALUout[1:0];  // Write mask left shift by the 2 least significant bits in offset from ALU output
+        FNC_SH: dcache_we = s2_ALUout[1] ? 4'b1100 : 4'b0011;
+        FNC_SW: dcache_we = 4'b1111;
+        default: ;
+      endcase
+    end
+  end
 
   // DMEM assertions
   `ifndef SYNTHESIS
@@ -293,7 +332,7 @@ module Riscv151 (
     // Check the upper 24 bits for lb instruction
     property check_lb;
       @(posedge clk) disable iff (reset)
-      (s2_RegWEn && s2_Instruction[6:0] == OPC_LOAD && s2_Instruction[14:12] == 3'b0)
+      (s2_ctrl.RegWEn && s2_Instruction[6:0] == OPC_LOAD && s2_Instruction[14:12] == 3'b0)
       |-> (s2_MemReadData2[31:8] == {24{s2_WBData[7]}});
     endproperty
 
@@ -303,7 +342,7 @@ module Riscv151 (
     // Check the upper 16 bits for lh instruction
     property check_lh;
       @(posedge clk) disable iff (reset)
-      (s2_RegWEn && s2_Instruction[6:0] == OPC_LOAD && s2_Instruction[14:12] == 3'b1)
+      (s2_ctrl.RegWEn && s2_Instruction[6:0] == OPC_LOAD && s2_Instruction[14:12] == 3'b1)
       |-> (s2_MemReadData2[31:16] == {16{s2_WBData[15]}});
     endproperty
 
@@ -319,19 +358,16 @@ module Riscv151 (
     .CurrentPC(s2_PC),
     .PCPlus4(s2_PCplus4)
   );
-  
 
   // WB mux
-  // Declare control signal
-  logic [1:0] s2_WBSel;
-
   mux4 WBSel(
     .d0(s2_MemReadData2),
     .d1(s2_ALUout),
     .d2(s2_PCplus4),
     .d3('0),
-    .sel(s2_WBSel),
+    .sel(s2_ctrl.WBSel),
     .y(s2_WBData)
   );
+
 
 endmodule
