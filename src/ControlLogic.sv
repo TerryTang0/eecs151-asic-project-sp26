@@ -112,12 +112,12 @@ module ControlLogic #(
                         s1_s2_ctrl.CSRWEn = 1'b1;
                         case(s1_funct3)
                             FNC_RW: begin
-                                s1_s2_ctrl.CSRSel = 1'b0;
+                                s1_ctrl.CSRSel = 1'b0;
                                 s1_s2_ctrl.CSRWEn = 1'b1;
                             end
 
                             FNC_RWI: begin
-                                s1_s2_ctrl.CSRSel = 1'b1;
+                                s1_ctrl.CSRSel = 1'b1;
                                 s1_s2_ctrl.CSRWEn = 1'b1;
                             end
 
