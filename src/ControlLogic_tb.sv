@@ -6,9 +6,9 @@ import opcode_pkg::*;
 
 module ControlLogic_tb;
 
-    localparam int DATA_WIDTH = CPU_DATA_BITS;
+    localparam int INST_WIDTH = CPU_INST_BITS;
 
-    logic [DATA_WIDTH-1:0]  s1_Instruction, s2_Instruction;
+    logic [INST_WIDTH-1:0]  s1_Instruction, s2_Instruction;
     logic                   reset;
     logic                   BrEq, BrLt;
     s1_s2_ctrl_t            s2_ctrl;
@@ -24,7 +24,7 @@ module ControlLogic_tb;
     int error = 0;
 
     ControlLogic #(
-        .DATA_WIDTH(DATA_WIDTH)
+        .INST_WIDTH(INST_WIDTH)
     ) DUT (
         .s1_Instruction(s1_Instruction),
         .s2_Instruction(s2_Instruction),

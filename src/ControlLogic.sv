@@ -5,9 +5,9 @@ import control_pkg::*;
 import opcode_pkg::*;
 
 module ControlLogic #(
-    parameter int unsigned DATA_WIDTH   = CPU_DATA_BITS
+    parameter int unsigned INST_WIDTH   = CPU_INST_BITS
 ) (
-    input   logic [DATA_WIDTH-1:0]      s1_Instruction, s2_Instruction,
+    input   logic [INST_WIDTH-1:0]      s1_Instruction, s2_Instruction,
     input   logic                       reset,
     input   logic                       BrEq, BrLt,
     input   s1_s2_ctrl_t                s2_ctrl,
