@@ -8,14 +8,14 @@ module CSR #(
     input logic                     clk,
     input logic                     reset,
     input logic [DATA_WIDTH-1:0]    CSRData,
-    input logic                     CSRWrite,    // Control logic
-    output logic [DATA_WIDTH-1:0]   output        // From the output in riscv_top.sv and Riscv151.sv
+    input logic                     CSRWrite,   // Control logic
+    output logic [DATA_WIDTH-1:0]   q           // From the output in riscv_top.sv and Riscv151.sv
 );
     always_ff @(posedge clk) begin
         if (reset) begin
-            output <= '0;
+            q <= '0;
         end else if (CSRWrite) begin
-            output <= CSRData;
+            q <= CSRData;
         end
     end
 endmodule
