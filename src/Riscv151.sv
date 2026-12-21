@@ -134,13 +134,18 @@ module Riscv151 (
   );
 
   // Branch Comparator
-  // Declare control signal
+  // Declare control and data signal
   logic s1_BrEq;
   logic s1_BrLt;
+  logic [CPU_DATA_BITS-1:0] s1_BranchIn1, s1_BranchIn2;
+
+  // Mux for the inputs (dataforwarding)
+  assign s1_BranchIn1 = s1_ctrl.BranchA ? s2_WBData : s1_RegReadData1;
+  assign s1_BranchIn2 = s1_ctrl.BranchB ? s2_WBData : s1_RegReadData2;
 
   BranchComp BranchComp(
-    .rs1(s1_RegReadData1),
-    .rs2(s1_RegReadData2),
+    .rs1(s1_BranchIn1),
+    .rs2(s1_BranchIn2),
     .BrUn(s1_ctrl.BrUn),
     .BrEq(s1_BrEq),
     .BrLt(s1_BrLt)
@@ -188,7 +193,6 @@ module Riscv151 (
   );
 
   // ALU
-
   ALU ALU(
     .A(s1_ASelOut),
     .B(s1_BSelOut),
@@ -201,11 +205,108 @@ module Riscv151 (
 
   assign s1_CSRData = s1_ctrl.CSRSel ? s1_imm : s1_ASelOut;
 
+  // DMEM
+  logic [CPU_DATA_BITS-1:0] s1_MemDin, s2_MemReadData;
+
+  // Store data mux
+  assign s1_MemDin = s1_ctrl.StoreSel ? s2_WBData : s1_RegReadData2;
+
+  always_comb begin
+    dcache_addr = s1_ALUout;
+    dcache_we = 4'b0000;
+    dcache_re = s1_ctrl.MemRead;
+    s2_MemReadData = dcache_dout;
+
+    if (s1_ctrl.MemWEn == 1'b1) begin
+      case(s1_funct3)
+        FNC_SB: dcache_din = {4{s1_MemDin[7:0]}};
+        FNC_SH: dcache_din = {2{s1_MemDin[15:0]}};
+        FNC_SW: dcache_din = s1_MemDin;
+        default: dcache_din = '0;
+      endcase
+
+      case(s1_Instruction[14:12])
+        FNC_SB: dcache_we = 4'b0001 << s1_ALUout[1:0];  // Write mask left shift by the 2 least significant bits in offset from ALU output
+        FNC_SH: dcache_we = s1_ALUout[1] ? 4'b1100 : 4'b0011;
+        FNC_SW: dcache_we = 4'b1111;
+        default: dcache_din = '0;
+      endcase
+    end
+  end
+
+  // DMEM assertions
+  `ifndef SYNTHESIS
+
+    // Write enable mask assertions
+    // Check store byte
+    property Wmask_sb;
+      @(posedge clk) disable iff (reset)
+      (s1_Instruction[6:0] == OPC_STORE && s1_Instruction[14:12] == 3'b000) 
+      |-> ($countones(dcache_we) == 1);
+    endproperty
+
+    assert property(Wmask_sb)
+      else $error("Memory write enable signal for SB is WRONG!");
+    
+    // Check store half-word
+    property Wmask_sh;
+      @(posedge clk) disable iff (reset)
+      (s1_Instruction[6:0] == OPC_STORE && s1_Instruction[14:12] == 3'b001)
+      |-> ($countones(dcache_we) == 2);
+    endproperty
+
+    assert property(Wmask_sh)
+      else $error("Memory write enable signal for SH is WRONG!");
+    
+    // Check store word
+    property Wmask_sw;
+      @(posedge clk) disable iff (reset)
+      (s1_Instruction[6:0] == OPC_STORE && s1_Instruction[14:12] == 3'b010)
+      |-> ($countones(dcache_we) == 4);
+    endproperty
+
+    assert property(Wmask_sw)
+      else $error("Memory write enable signal for SW is WRONG!");
+
+
+    // Load type assertions
+    // Check if WBSel is 0 when load
+    property check_WBSel;
+      @(posedge clk) disable iff (reset)
+      (s2_ctrl.RegWEn && s2_Instruction[6:0] == OPC_LOAD && s2_Instruction[14:12] == 3'b0)
+      |-> (s2_ctrl.WBSel == 1'b0);
+    endproperty
+
+    assert property(check_WBSel)
+      else $error("For lb instruction, WBSel is not 0");
+
+    // Check the upper 24 bits for lb instruction
+    property check_lb;
+      @(posedge clk) disable iff (reset)
+      (s2_ctrl.RegWEn && s2_Instruction[6:0] == OPC_LOAD && s2_Instruction[14:12] == 3'b0)
+      |-> (s2_LoadData[31:8] == {24{s2_WBData[7]}});
+    endproperty
+
+    assert property(check_lb)
+      else $error("For lb instruction, the upper 24 bits of data written to the regfile is NOT all 0s or 1s");
+
+    // Check the upper 16 bits for lh instruction
+    property check_lh;
+      @(posedge clk) disable iff (reset)
+      (s2_ctrl.RegWEn && s2_Instruction[6:0] == OPC_LOAD && s2_Instruction[14:12] == 3'b1)
+      |-> (s2_LoadData[31:16] == {16{s2_WBData[15]}});
+    endproperty
+
+    assert property(check_lh)
+      else $error("For lh instruction, the upper 16 bits of data written to the regfile is NOT all 0s or 1s");
+  
+  `endif
+
   // Stage 1 to Stage 2 pipeline registers
   // Declare control and output signals
   logic                     s1_s2_WEn;
   logic [CPU_ADDR_BITS-1:0] s2_PC;
-  logic [CPU_DATA_BITS-1:0] s2_ALUout, s2_RegReadData2, s2_CSRData;
+  logic [CPU_DATA_BITS-1:0] s2_ALUout, s2_CSRData;
 
   assign s1_s2_WEn = !reset;
 
@@ -223,14 +324,6 @@ module Riscv151 (
     .WEn(s1_s2_WEn),
     .din(s1_ALUout),
     .dout(s2_ALUout)
-  );
-
-  Register s1_s2_RegReadData2(
-    .clk(clk),
-    .reset(reset),
-    .WEn(s1_s2_WEn),
-    .din(s1_RegReadData2),
-    .dout(s2_RegReadData2)
   );
 
   Register s1_s2_Instruction(
@@ -274,82 +367,16 @@ module Riscv151 (
 
   assign csr = s2_CSRout;
 
-  // DMEM
-  logic [CPU_DATA_BITS-1:0] s2_MemReadData2;
+  // Load Converter
+  // Declare the output signal
+  logic [CPU_DATA_BITS-1:0] s2_LoadData;
 
-  always_comb begin
-    dcache_addr = s2_ALUout;
-    dcache_we = 4'b0000;
-    dcache_re = s2_ctrl.MemRead;
-    dcache_din = s2_RegReadData2;
-
-    if (s2_ctrl.RegWEn == 1'b1) begin
-      case(s2_Instruction[14:12])
-        FNC_SB: dcache_we = 4'b0001 << s2_ALUout[1:0];  // Write mask left shift by the 2 least significant bits in offset from ALU output
-        FNC_SH: dcache_we = s2_ALUout[1] ? 4'b1100 : 4'b0011;
-        FNC_SW: dcache_we = 4'b1111;
-        default: ;
-      endcase
-    end
-  end
-
-  // DMEM assertions
-  `ifndef SYNTHESIS
-
-    // Write enable mask assertions
-    // Check store byte
-    property Wmask_sb;
-      @(posedge clk) disable iff (reset)
-      (s2_Instruction[6:0] == OPC_STORE && s2_Instruction[14:12] == 3'b000) 
-      |-> ($countones(dcache_we) == 1);
-    endproperty
-
-    assert property(Wmask_sb)
-      else $error("Memory write enable signal for SB is WRONG!");
-    
-    // Check store half-word
-    property Wmask_sh;
-      @(posedge clk) disable iff (reset)
-      (s2_Instruction[6:0] == OPC_STORE && s2_Instruction[14:12] == 3'b001)
-      |-> ($countones(dcache_we) == 2);
-    endproperty
-
-    assert property(Wmask_sh)
-      else $error("Memory write enable signal for SH is WRONG!");
-    
-    // Check store word
-    property Wmask_sw;
-      @(posedge clk) disable iff (reset)
-      (s2_Instruction[6:0] == OPC_STORE && s2_Instruction[14:12] == 3'b010)
-      |-> ($countones(dcache_we) == 4);
-    endproperty
-
-    assert property(Wmask_sw)
-      else $error("Memory write enable signal for SW is WRONG!");
-
-
-    // Load type assertions
-    // Check the upper 24 bits for lb instruction
-    property check_lb;
-      @(posedge clk) disable iff (reset)
-      (s2_ctrl.RegWEn && s2_Instruction[6:0] == OPC_LOAD && s2_Instruction[14:12] == 3'b0)
-      |-> (s2_MemReadData2[31:8] == {24{s2_WBData[7]}});
-    endproperty
-
-    assert property(check_lb)
-      else $error("For lb instruction, the upper 24 bits of data written to the regfile is NOT all 0s or 1s");
-
-    // Check the upper 16 bits for lh instruction
-    property check_lh;
-      @(posedge clk) disable iff (reset)
-      (s2_ctrl.RegWEn && s2_Instruction[6:0] == OPC_LOAD && s2_Instruction[14:12] == 3'b1)
-      |-> (s2_MemReadData2[31:16] == {16{s2_WBData[15]}});
-    endproperty
-
-    assert property(check_lh)
-      else $error("For lh instruction, the upper 16 bits of data written to the regfile is NOT all 0s or 1s");
-  
-  `endif
+  LoadConverter LoadConverter(
+    .din(s2_MemReadData),
+    .addr(s2_ALUout),
+    .instruction(s2_Instruction),
+    .dout(s2_LoadData)
+  );
 
   // PC plus 4
   logic [CPU_ADDR_BITS-1:0] s2_PCplus4;
@@ -361,7 +388,7 @@ module Riscv151 (
 
   // WB mux
   mux4 WBSel(
-    .d0(s2_MemReadData2),
+    .d0(s2_LoadData),
     .d1(s2_ALUout),
     .d2(s2_PCplus4),
     .d3('0),
