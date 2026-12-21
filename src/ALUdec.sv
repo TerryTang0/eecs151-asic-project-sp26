@@ -107,33 +107,11 @@ module ALUdec (
 
       OPC_ARI_ITYPE: begin
         case(funct)
-          FNC_ADD_SUB: begin
-            case(add_rshift_type)
-              FNC2_ADD: begin
-                ALUop = ALU_ADD;
-              end
-
-              FNC2_SUB: begin
-                ALUop = ALU_SUB;
-              end
-            endcase
-          end
-
-          FNC_SLL: begin
-            ALUop = ALU_SLL;
-          end
-
-          FNC_SLT: begin
-            ALUop = ALU_SLT;
-          end
-
-          FNC_SLTU: begin
-            ALUop = ALU_SLTU;
-          end
-
-          FNC_XOR: begin
-            ALUop = ALU_XOR;
-          end
+          FNC_ADD_SUB:  ALUop = ALU_ADD;
+          FNC_SLL:      ALUop = ALU_SLL;
+          FNC_SLT:      ALUop = ALU_SLT;
+          FNC_SLTU:     ALUop = ALU_SLTU;
+          FNC_XOR:      ALUop = ALU_XOR;
 
           FNC_SRL_SRA: begin
             case(add_rshift_type)
