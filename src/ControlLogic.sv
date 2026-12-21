@@ -18,12 +18,13 @@ module ControlLogic #(
     always_comb begin
         logic [2:0]     s1_funct3;
         logic [6:0]     s1_opcode;
-        logic           forward_A, forward_B;
+        logic           forward_A, forward_B, forward_store;
 
         s1_funct3   = s1_Instruction[14:12];
         s1_opcode   = s1_Instruction[6:0];
         forward_A   = s2_ctrl.RegWEn && (s2_Instruction[11:7] == s1_Instruction[19:15]) && (s1_Instruction[19:15] != 5'b0);
         forward_B   = s2_ctrl.RegWEn && (s2_Instruction[11:7] == s1_Instruction[24:20]) && (s1_Instruction[24:20] != 5'b0);
+        forward_store = s2_ctrl.RegWEn && (s2_Instruction[11:7] == s1_Instruction[24:20]) && (s1_Instruction[24:20] != 5'b0);
 
         s0_ctrl     = '0;
         s1_ctrl     = '0;
@@ -101,12 +102,15 @@ module ControlLogic #(
 
                 OPC_STORE: begin
                     s1_ctrl.BSel = 2'b01;
-                    s1_s2_ctrl.MemWEn = 1'b1;
+                    s1_ctrl.MemWEn = 1'b1;
+                    if (forward_store) begin
+                        s1_ctrl.StoreSel = 1'b1;
+                    end
                 end
 
                 OPC_LOAD: begin
                     s1_ctrl.BSel = 2'b01;
-                    s1_s2_ctrl.MemRead = 1'b1;
+                    s1_ctrl.MemRead = 1'b1;
                     s1_s2_ctrl.RegWEn = 1'b1;
                 end
 
@@ -154,7 +158,6 @@ module ControlLogic #(
                 s1_ctrl.BSel = 2'b10;
             end
         end
-
     end
 
 endmodule

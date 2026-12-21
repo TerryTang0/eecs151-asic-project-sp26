@@ -20,14 +20,15 @@ package control_pkg;
         logic [1:0] BSel;
         logic       BrUn;
         logic       CSRSel;
+        logic       StoreSel;
+        logic       MemWEn;
+        logic       MemRead;
      } s1_ctrl_t;
 
     // Signals pack for stage 2 (one cycle delay)
     typedef struct packed {
         logic       Flush;
         logic       RegWEn;
-        logic       MemWEn;
-        logic       MemRead;
         logic       CSRWEn;
         logic [1:0] WBSel;
      } s1_s2_ctrl_t;

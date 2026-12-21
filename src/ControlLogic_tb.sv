@@ -167,7 +167,7 @@ module ControlLogic_tb;
         s1_Instruction = 32'hfe540e23;  // sb x5, -4(x8)
 
         exp_s1_ctrl.BSel = 2'b01;
-        exp_s1_s2_ctrl.MemWEn = 1'b1;
+        exp_s1_ctrl.MemWEn = 1'b1;
 
         ControlLogic_Check("Test 8: Store", exp_s0_ctrl, exp_s1_ctrl, exp_s1_s2_ctrl);    
 
@@ -176,7 +176,7 @@ module ControlLogic_tb;
         s1_Instruction = 32'h01012503;  // lw x10, 16(x2)
 
         exp_s1_ctrl.BSel = 2'b01;
-        exp_s1_s2_ctrl.MemRead = 1'b1;
+        exp_s1_ctrl.MemRead = 1'b1;
         exp_s1_s2_ctrl.RegWEn = 1'b1;
 
         ControlLogic_Check("Test 9: Load", exp_s0_ctrl, exp_s1_ctrl, exp_s1_s2_ctrl);    
@@ -288,6 +288,17 @@ module ControlLogic_tb;
         exp_s1_s2_ctrl.Flush = 1'b1;
 
         ControlLogic_Check("Test 17: BranchB", exp_s0_ctrl, exp_s1_ctrl, exp_s1_s2_ctrl);
+
+        // Test 18. Data forwarding to StoreSel
+        ClearExp();
+        s1_Instruction = 32'hfe540e23;  // sb x5, -4(x8)
+        s2_Instruction = 32'h00500293;  // li x5, 5
+
+        exp_s1_ctrl.BSel = 2'b01;
+        exp_s1_ctrl.MemWEn = 1'b1;
+        exp_s1_ctrl.StoreSel = 1'b1;
+
+        ControlLogic_Check("Test 18: Store Forwarding", exp_s0_ctrl, exp_s1_ctrl, exp_s1_s2_ctrl);    
 
 
         if (error == 0) begin
