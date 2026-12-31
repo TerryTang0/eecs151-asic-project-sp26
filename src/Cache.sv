@@ -45,32 +45,37 @@ module cache #(
   always_comb begin
 
     // Handshake
-    logic         cpu_req_fire, mem_req_fire;
+    logic cpu_req_fire, mem_req_fire, mem_req_data_fire;
 
-    tag       = cpu_req_addr[WORD_ADDR_BITS-1:10] ;
+    tag       = cpu_req_addr[WORD_ADDR_BITS-1:10];
     index     = cpu_req_addr[9:4];
     offset    = cpu_req_addr[3:0];
 
-    cpu_req_fire = cpu_req_valid && cpu_req_ready;
-    mem_req_fire = mem_req_valid && mem_req_ready;
+    cpu_req_fire      = cpu_req_valid && cpu_req_ready;
+    mem_req_fire      = mem_req_valid && mem_req_ready;
+    mem_req_data_fire = mem_req_data_valid && mem_req_data_ready;
 
     // Signal declaration
-    logic [19:0]  tag, saved_tag;    // 20-bits offset. t=m-s-k=32-6-6=20
-    logic [5:0]   index;      // 6-bit index. log2((cache size/blocksize)/associativity) = log2((4096/64)/1) = 6
-    logic [3:0]   offset;     // 4-bit offset. Original offset width is log2(block size) = 6. The 2 least significant bits is discarded in cpu_req_addr
-    logic [1:0]   data_sel;
-    logic [5:0]   init_count;
-    logic         meta_dirty, meta_valid;
+    logic [MEM_DATA_BITS-1:0]   mem_din, mem_dout;
+    logic [WORD_ADDR_BITS-1:0]  saved_cpu_addr;
+    logic [CPU_WIDTH-1:0]       stored_meta_dout, saved_cpu_data;
+    logic [19:0]                tag, stored_tag;    // 20-bits offset. t=m-s-k=32-6-6=20
+    logic [5:0]                 index;      // 6-bit index. log2((cache size/blocksize)/associativity) = log2((4096/64)/1) = 6
+    logic [3:0]                 offset;     // 4-bit offset. Original offset width is log2(block size) = 6. The 2 least significant bits is discarded in cpu_req_addr
+    logic [3:0]                 saved_write;    // Address in Data SRAM
+    logic [1:0]                 data_sel, WB_count, refill_count;
+    logic [5:0]                 init_count;
+    logic                       stored_dirty, stored_valid;
 
     tag       = cpu_req_addr[29:10];
     index     = cpu_req_addr[9:4];
     offset    = cpu_req_addr[3:0];
-    data_sel  = offset[1:0];
+    data_sel  = cpu_req_addr[1:0];
 
     // SRAM interface
     // Data SRAM declaration
-    logic         data_ce, data0_we, data1_we, data2_we, data3_we;
-    logic [3:0]   data_wmask;
+    logic         data_ce;
+    logic [3:0]   data_wmask, data_we;    // wmask is for byte in each word
     logic [7:0]   data_addr;    // 8 address bits for 256 words location
     logic [31:0]  data0_din, data1_din, data2_din, data3_din;
     logic [31:0]  data0_dout, data1_dout, data2_dout, data3_dout;
@@ -86,7 +91,7 @@ module cache #(
       .clk(clk),
       .rstb(~reset),
       .ce(data_ce),
-      .we(data_we),
+      .we(data_we[0]),
       .wmask(data_wmask),
       .addr(data_addr),
       .din(data0_din),
@@ -97,7 +102,7 @@ module cache #(
       .clk(clk),
       .rstb(~reset),
       .ce(data_ce),
-      .we(data1_we),
+      .we(data_we[1]),
       .wmask(data_wmask),
       .addr(data_addr),
       .din(data1_din),
@@ -108,7 +113,7 @@ module cache #(
       .clk(clk),
       .rstb(~reset),
       .ce(data_ce),
-      .we(data2_we),
+      .we(data_we[2]),
       .wmask(data_wmask),
       .addr(data_addr),
       .din(data2_din),
@@ -119,7 +124,7 @@ module cache #(
       .clk(clk),
       .rstb(~reset),
       .ce(data_ce),
-      .we(data3_we),
+      .we(data_we[3]),
       .wmask(data_wmask),
       .addr(data_addr),
       .din(data3_din),
@@ -142,8 +147,10 @@ module cache #(
   // FSM's sequential
   always_ff @(posedge clk) begin
     if (reset) begin
-      state <= INIT;
-      init_count <= '0;
+      state         <= INIT;
+      init_count    <= '0;
+      WB_count      <= '0;
+      refill_count  <= '0;
     end else begin
       state <= next_state;
     end
@@ -153,11 +160,38 @@ module cache #(
         init_count <= init_count + 1'b1;
       end
 
-      IDLE:
-      COMPARE:
-      HIT:
-      WB:
-      REFILL:
+      IDLE: begin
+        WB_count      <= '0;
+        refill_count  <= '0;
+
+        if (cpu_req_fire) begin
+          saved_cpu_addr <= cpu_req_addr;
+          stored_tag <= metadata_dout[19:0];
+          stored_dirty <= metadata_dout[20];
+          stored_valid <= metadata_dout[21];
+          stored_meta_dout <= metadata_dout;
+          saved_write <= cpu_req_write;
+          saved_cpu_data <= cpu_req_data;
+        end
+      end
+
+      COMPARE: begin
+      end
+
+      HIT: begin
+      end
+
+      WB: begin
+        if (mem_req_data_fire) begin
+          WB_count <= WB_count +2'b01;
+        end
+      end
+
+      REFILL: begin
+        if (mem_resp_valid) begin
+          refill_count <= refill_count + 2'b01;
+        end
+      end
 
       endcase
     end
@@ -200,18 +234,100 @@ module cache #(
         if (cpu_req_fire) begin
           metadata_addr = index;
           next_state = COMPARE;
+          metadata_addr = cpu_req_addr[9:4];
+          metadata_ce = 1'b1;
+        end else begin
+          next_state = IDLE;
         end
-          
       end
-      COMPARE:
-      HIT:
-      WB:
-      REFILL:
+
+      COMPARE: begin
+        if ((stored_tag == saved_cpu_addr[29:10]) && stored_valid) begin
+          next_state = HIT;
+        end else if (stored_dirty) begin
+          next_state = WB;
+        end else if begin
+          next_state = REFILL;
+        end
+      end
+
+      HIT: begin
+        data_ce = 1'b1;
+        data_addr = {index, offset[3:2]};
+        // Read hit
+        if (!saved_write) begin
+          cpu_resp_valid = 1'b1;
+          case(data_sel)
+            2'b00: cpu_resp_data = data0_dout;
+            2'b01: cpu_resp_data = data1_dout;
+            2'b10: cpu_resp_data = data2_dout;
+            2'b11: cpu_resp_data = data3_dout;
+            default: ;
+          endcase
+        end else begin
+          // Write hit
+          data_we = 4'b0001 << data_sel;
+          data_wmask = saved_write;
+          data0_din = saved_cpu_data;
+          data1_din = saved_cpu_data;
+          data2_din = saved_cpu_data;
+          data3_din = saved_cpu_data;
+
+          metadata_ce = 1'b1;
+          metadata_we = 1'b1;
+          metadata_addr = index;
+          metadata_din = {10'b0, 1'b1, 1'b1, tag};  // Update dirty bit
+        end
+        next_state = IDLE;
+      end
+
+      WB: begin
+        data_ce             = 1'b1;
+        data_addr           = {index, WB_count};
+        mem_req_data_valid  = 1'b1;
+        mem_req_rw          = 1'b1;
+        mem_req_data_mask   = 16'hFFFF;
+        mem_req_addr        = {stored_meta_dout[19:0], index, WB_count};
+        mem_din             = {data3_dout, data2_dout, data1_dout, data0_dout};
+
+        if (mem_req_data_fire) begin
+          mem_req_data_bits = mem_din;
+        end
+
+        if (mem_req_data_fire && (WB_count == 2'b11)) begin
+          next_state        = REFILL;
+        end
+      end
+
+      REFILL: begin
+        data_ce     = 1'b1;
+        data_we     = 4'b1111;
+        data_wmask  = 4'b1111;
+        data_addr   = {index, refill_count};
+
+        if (mem_resp_valid) begin
+          data0_din = mem_resp_data[31:0];
+          data1_din = mem_resp_data[63:32];
+          data2_din = mem_resp_data[95:64];
+          data3_din = mem_resp_data[127:96];
+        end
+
+        if (mem_resp_valid && (refill_count == 2'b11)) begin
+          metadata_ce   = 1'b1;
+          metadata_we   = 1'b1;
+          metadata_addr = index;
+          metadata_din  = {10'b0, 1'b1, 1'b0, saved_tag};
+
+          next_state = COMPARE;
+        end
+
+      end
+
+      default: next_state = INIT;
+
     endcase
-
-
-
-
   
+  end
+
 
 endmodule
